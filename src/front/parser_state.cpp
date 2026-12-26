@@ -716,8 +716,8 @@ const Entry* Parser::lookup_ns(const Vec<Entry>& st, u32 sym, bool* local, const
             best_rank = r;
         }
     }
-    if (view_filter_ && !skip && sym < ns_dup_syms_.size() && ns_dup_syms_[sym] && best && best->kind == EntryKind::Namespace
-        && !best->rt && ns_view_hides(u64(best->value)))
+    if (!skip && sym < ns_dup_syms_.size() && ns_dup_syms_[sym] && best && best->kind == EntryKind::Namespace
+        && !best->rt && (nss_[best->value].declared_at > pos_ || (view_filter_ && ns_view_hides(u64(best->value)))))
         if (const Entry* other = lookup_ns(st, sym, nullptr, best)) return other;
     return best;
 }
