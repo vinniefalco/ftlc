@@ -1330,12 +1330,14 @@ bool Parser::unseen_exact(const void* p) const {
 }
 
 bool Parser::ns_view_hides(u64 id) const {
-    if (id < ns_view_seen_.size() && ns_view_seen_[id] == tu_count_ + 1) return false;
-    if (view_hides(ns_view_key(id))) return true;
-    if (pos_ >= tu_start_ && !class_inst_depth_ && !(fn_ && fn_->inst_depth)) {
-        if (id >= ns_view_seen_.size()) ns_view_seen_.resize(nss_.size());
-        ns_view_seen_[id] = u32(tu_count_ + 1);
-    }
+    if (!cxx() || in_runtime() || pos_ < user_start_) return false;
+    usize unit = tu_count_;
+    if (pos_ < tu_start_)
+        unit = usize(std::upper_bound(unit_starts_.begin(), unit_starts_.end(), pos_) - unit_starts_.begin()) - 1;
+    if (id < ns_view_seen_.size() && ns_view_seen_[id] == unit + 1) return false;
+    if (unit_hides(ns_view_key(id), unit)) return true;
+    if (id >= ns_view_seen_.size()) ns_view_seen_.resize(nss_.size());
+    ns_view_seen_[id] = u32(unit + 1);
     return false;
 }
 bool Parser::fn_view_hides(Func* f) {
@@ -1349,15 +1351,18 @@ bool Parser::fn_view_hides(Func* f) {
     return false;
 }
 bool Parser::view_hides(const void* p, bool enums) const {
-    if (pos_ < tu_start_ || class_inst_depth_ || (fn_ && fn_->inst_depth) || in_runtime() || !cxx()
-        || tu_count_ >= parse_setup.unit_reads->size())
-        return false;
+    if (pos_ < tu_start_ || class_inst_depth_ || (fn_ && fn_->inst_depth) || in_runtime() || !cxx()) return false;
+    return unit_hides(p, tu_count_, enums);
+}
+
+bool Parser::unit_hides(const void* p, usize unit, bool enums) const {
+    if (unit >= parse_setup.unit_reads->size()) return false;
     const auto& views = enums ? tu_view_enums_ : tu_view_decls_;
     auto it = views.find(p);
     if (it == views.end()) return false;
-    const Vec<u32>& reads = (*parse_setup.unit_reads)[tu_count_];
+    const Vec<u32>& reads = (*parse_setup.unit_reads)[unit];
     for (usize i = it->second.size(); i--;)
-        if (auto [unit, read] = it->second[i]; unit == tu_count_ || (read && reads_have(reads, read)))
+        if (auto [decl, read] = it->second[i]; decl == unit || (read && reads_have(reads, read)))
             return false;
     return true;
 }

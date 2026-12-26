@@ -506,6 +506,8 @@ class Parser {
             user_end_ = toks_.size();
             c_lib_begin_ = parse_setup.c_lib_begin;
             c_lib_end_ = parse_setup.c_lib_end;
+        }
+        if (unit_langs_ || view_filter_) {
             unit_starts_.push_back(user_start_);
             for (usize i = user_start_; i < toks_.size(); ++i)
                 if (toks_[i].kind == Tok::Ident && toks_[i].sym == sym_tu_end_) unit_starts_.push_back(i + 1);
@@ -3044,6 +3046,7 @@ class Parser {
     bool reads_have(const Vec<u32>& reads, u32 read) const;
     bool unseen_exact(const void* p) const;
     bool view_hides(const void* p, bool enums = false) const;
+    bool unit_hides(const void* p, usize unit, bool enums = false) const;
     bool fn_hidden(Func* f) { return f->view_kept && fn_view_hides(f); }
     bool fn_view_hides(Func* f);
     static const void* ns_view_key(u64 id) { return reinterpret_cast<const void*>(uptr(id) * 2 + 1); }
