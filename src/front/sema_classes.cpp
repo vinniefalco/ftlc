@@ -5236,7 +5236,9 @@ Expr* Parser::list_init(Type* cls, Expr* obj, Expr* list, SrcLoc loc, InitKind k
         || (cls->sd->inherit_ctors && !list->args().empty())) {
         Vec<Expr*> elems = list->args();
         last_ctor_ = nullptr;
-        Expr* c = elems.empty() ? value_construct(cls, obj, loc) : construct(cls, obj, list->args(), loc);
+        bool nested = elems.size() == 1 && elems[0]->kind == ExprKind::InitList;
+        Expr* c = elems.empty() ? value_construct(cls, obj, loc)
+                                : construct(cls, obj, list->args(), loc, nested ? k : InitKind::Direct);
         if (copy && !(elems.empty() && last_ctor_ && last_ctor_->cls != cls)) no_explicit_ctor(c, cls, loc);
         if (Func* f = c ? last_ctor_ : nullptr; f && f->ty && f->ty->kind == TypeKind::Func)
             for (usize i = 0; i < elems.size() && f->hidden + i < f->ty->params.size(); ++i)
@@ -5551,24 +5553,23 @@ Expr* Parser::construct_impl(Type* cls, Expr* obj, Vec<Expr*>& args, SrcLoc loc,
     if (!ctors.empty()) {
         Vec<Expr*> full{obj};
         full.insert(full.end(), args.begin(), args.end());
-        Func* c = nullptr;
-        if (cxx() && !copy && args.size() == 1 && args[0]->kind == ExprKind::InitList && !args[0]->args().empty()) {
-            Vec<Func*> others = ctors;
-            erase_if(others, [&](Func* m) {
-                usize first = sret_count(m) + 1;
-                if (m->ty->params.size() != first + 1) return false;
-                Type* p = m->ty->params[first];
-                if (p->kind == TypeKind::Ref) p = p->base;
-                return p->is_struct() && p->sd == cls->sd;
-            });
-            if (!others.empty() && others.size() < ctors.size()) c = pick_overload(others, full, loc, nullptr, cls->sd->name);
+        if (cxx() && (ik == InitKind::List || ik == InitKind::CopyList) && args.size() == 1
+            && args[0]->kind == ExprKind::InitList) {
+            const auto& inner = args[0]->args();
+            Type* t = inner.size() == 1 ? unref(inner[0]->ty) : nullptr;
+            if (!t || !t->is_class() || (t->sd != cls->sd && !is_base_of(cls, t, nullptr)))
+                erase_if(ctors, [&](Func* m) {
+                    usize first = sret_count(m) + 1;
+                    if (m->ty->params.size() <= first) return false;
+                    Type* p = unref(m->ty->params[first]);
+                    return p->is_struct() && p->sd == cls->sd;
+                });
         }
-        if (!c && cxx() && !in_runtime() && ik == InitKind::Direct && args.size() == 1 && args[0]->kind == ExprKind::InitList
+        if (cxx() && !in_runtime() && ik == InitKind::Direct && args.size() == 1 && args[0]->kind == ExprKind::InitList
             && !pick_overload(ctors, full, loc, nullptr, cls->sd->name))
             return list_init(cls, obj, args[0], loc, InitKind::CopyList);
-        if (!c)
-            c = pick_overload(ctors, full, loc, copy || cls->sd->inherit_ctors ? nullptr : "constructor", cls->sd->name,
-                              false, implicit);
+        Func* c = pick_overload(ctors, full, loc, copy || cls->sd->inherit_ctors ? nullptr : "constructor",
+                                cls->sd->name, false, implicit);
         if (c && c->cls && c->cls->sd != cls->sd) inherited = c, c = nullptr;
         if (Type* ib = cls->sd->inherit_ctors; c && ib && ib->is_string() && args.size() == 1 && c->cls == cls
             && c->ty->params.size() > sret_count(c) + 1 && unref(c->ty->params[sret_count(c) + 1])->is_struct()) {
