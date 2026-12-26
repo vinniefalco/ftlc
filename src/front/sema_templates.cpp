@@ -3469,10 +3469,20 @@ Vec<TArg> Parser::parse_template_arg_list(TemplateDef* td_in, const Vec<Template
                 }
                 if (afn) {
                     Type* pt = nullptr;
-                    if (settle_nx(afn); afn->is_noexcept && td && tp && !tp->is_pack && !in_pattern_)
+                    settle_nx(afn);
+                    bool check_type = td && tp && (td->is_class || td->is_var) && tp->type_pos
+                        && toks_[tp->type_pos].kind != Tok::KwAuto;
+                    if (td && tp && !tp->is_pack && !in_pattern_ && (afn->is_noexcept || check_type))
                         softly([&] { return (pt = nttp_param_type(td, v, usize(tp - td->params.data()), true)) != nullptr; });
+                    if (check_type && pt && pt->is_ptr() && !pt->mem_of && pt->base->kind == TypeKind::Func
+                        && !is_dependent(pt) && !func_has_type(afn, pt->base)) {
+                        if (!sfinae_)
+                            fatal(e->loc, "conversion from '{}' to '{}' in a converted constant expression",
+                                  Types::display(ptr(visible_func_type(afn))), Types::display(pt));
+                        sfinae_fail_ = true;
+                    }
                     v.push_back({nullptr, i64(reinterpret_cast<uptr>(afn))});
-                    v.back().fn_throws = pt && (pt->kind == TypeKind::Ptr || pt->kind == TypeKind::Ref)
+                    v.back().fn_throws = afn->is_noexcept && pt && (pt->kind == TypeKind::Ptr || pt->kind == TypeKind::Ref)
                         && pt->base->kind == TypeKind::Func && !pt->base->nx;
                     v.back().fn = afn;
                     afn->referenced = true;
