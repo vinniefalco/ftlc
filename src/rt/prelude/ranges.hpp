@@ -395,9 +395,9 @@ template <class I> struct __ftl_np_cache {
 };
 template <class I, class P> struct __filter_view {
   I b, e;
-  mutable P pred;
-  mutable __ftl_np_cache<I> __first;
-  __filter_it<I, P> begin() const {
+  P pred;
+  __ftl_np_cache<I> __first;
+  __filter_it<I, P> begin() {
     if (!__first.has) {
       I c = b;
       while (c != e && !invoke(pred, *c)) ++c;
@@ -405,11 +405,11 @@ template <class I, class P> struct __filter_view {
     }
     return __filter_it<I, P>{__first.it, e, pred};
   }
-  __filter_it<I, P> end() const { return __filter_it<I, P>{e, e, pred}; }
-  decltype(auto) front() const { return *begin(); }
-  decltype(auto) back() const requires __ftl_back_ok<I> { return *--end(); }
-  bool empty() const { return begin() == end(); }
-  explicit operator bool() const { return !empty(); }
+  __filter_it<I, P> end() { return __filter_it<I, P>{e, e, pred}; }
+  decltype(auto) front() { return *begin(); }
+  decltype(auto) back() requires __ftl_back_ok<I> { return *--end(); }
+  bool empty() { return begin() == end(); }
+  explicit operator bool() { return !empty(); }
 };
 template <class I, class F> struct __transform_it { static constexpr bool __ftl_unsz_v = __ftl_unsized_it<I>, __ftl_lazy_v = __ftl_lazy_end<I>; using __ftl_vt_deref = void;
   using difference_type = long;
