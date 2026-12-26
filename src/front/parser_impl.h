@@ -770,6 +770,7 @@ class Parser {
         Vec<u32> own;
         Vec<Type*> classes;
         bool lib_class = false;
+        bool lib_enum = false;
         bool global_user = false;
         bool unnamed = false;
         u32 epoch = UINT32_MAX;

@@ -3322,6 +3322,7 @@ const Parser::AdlSet& Parser::adl_set(const Vec<Expr*>& args) {
             if (const EnumDef* d = enum_def(Types::unqual(t)); d && !d->key.empty()) {
                 if (d->cls && !d->anon && d->cls->is_class() && d->cls->sd) enum_classes.push_back(d->cls);
                 u32 ns = add_ns(d->ns);
+                fresh.lib_enum |= d->lib;
                 fresh.global_user |= !ns && !d->lib;
             }
         } else if (t->kind == TypeKind::Func || is_arg_pack(t)) {
@@ -3363,7 +3364,7 @@ const Parser::AdlSet& Parser::adl_set(const Vec<Expr*>& args) {
         if (work[i]->sd->lazy || !work[i]->sd->complete) complete = false;
 #ifdef FTL_CHECKED
     if (same && (c->nss != fresh.nss || c->classes != fresh.classes || c->lib_class != fresh.lib_class
-                 || c->global_user != fresh.global_user))
+                 || c->lib_enum != fresh.lib_enum || c->global_user != fresh.global_user))
         fatal(peek().loc(), "internal: the memoized associated namespaces and classes differ from a fresh computation");
 #endif
     if (!complete) return fresh;
@@ -3419,7 +3420,7 @@ void Parser::adl_cands(u32 sym, Vec<Expr*>& args, const Entry* seen, Vec<TArg>* 
         const Entry* e = &table_[sym][i];
         u32 ns = e->ns;
         if (seen && e->p == seen_p) continue;
-        if (ns == 0 && !(lib_class && e->kind == EntryKind::Template)
+        if (ns == 0 && !as.lib_enum && !(lib_class && e->kind == EntryKind::Template)
             && (e->kind == EntryKind::Func ? static_cast<Func*>(e->p)->runtime
                 : e->kind == EntryKind::Template ? static_cast<TemplateDef*>(e->p)->runtime
                                                  : false)) {
