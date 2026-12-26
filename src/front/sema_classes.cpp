@@ -6912,7 +6912,8 @@ void Parser::method_body(Func* f, Vec<Var*>& params, Type* cls) {
                 Type* base_ty = nullptr;
                 u32 field = 0;
                 const TemplateDef* own = cls->sd->tmpl ? cls->sd->tmpl : cls->sd->spec_of;
-                if (own && is(Tok::Ident) && peek().sym == own->name
+                if (is(Tok::Ident) && ((own && peek().sym == own->name)
+                        || (peek().sym == cls->sd->name && none_of(params, [&](Var* p) { return p->name == peek().sym; })))
                     && (peek(1).kind == Tok::LParen || peek(1).kind == Tok::LBrace)) {
                     next();
                     base_ty = cls;
